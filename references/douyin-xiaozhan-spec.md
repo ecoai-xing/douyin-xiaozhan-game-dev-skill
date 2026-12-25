@@ -1,6 +1,6 @@
-# 抖音小站平台硬规范（Single Source of Truth）
+# 抖音小站开发与投稿检查清单
 
-本手册汇总《抖音小站创作手册》、官方运营会议纪要与 **DouBridge CLI v1.3.0+** 的全部工程与审核约束。**所有平台限制以本文为准，其他文档不再重复赘述。**
+本清单整理创作手册和运营答疑。技术细节对照了[抖音小站官方开发包 1.3.1](https://lf-douyin-game-fe.douyinstatic.com/obj/venus/douyin_interact_bridge_cli/release/skill/releases/1.3.1/douyin-interact-bridge-skill.tar.gz) 中的容器、校验、预览与 PC 文档。使用其他版本时核对随包手册和 CLI 输出。活动要求以当期说明为准。
 
 ---
 
@@ -13,74 +13,83 @@
 | **适用玩法** | 纯独立单击类（敲木鱼、点爆浆、弹珠发射、拍打宣泄） | 一切需要滑动、拖拽、刮擦、捏揉、长按的解压玩法 |
 | **目录拆分** | 单场景 Feed 实现 | **必须物理拆分** `scenes/feed.js` 与 `scenes/detail.js`，严禁单文件 `if (scene === 'feed')` |
 | **`openplay.json`** | `customDetailEntryButton: true`，代码**不调用** `dy.enterDetail()` | 竖屏 Feed：`customDetailEntryButton: true` + 点击入口调用 `dy.enterDetail()`；大素材配 `detailEntry` 独立分包 |
-| **允许手势** | **仅独立单击**；严禁双击、连击判定、滑动、拖拽、长按 | Feed 态**仅独立单击**（试玩一击 / 进详情）；详情页安全区内**全面放开全手势** |
+| **允许手势** | 仅独立单击，不识别双击、快速连击、滑动、拖拽或长按 | Feed 仅响应独立单击，详情页按需支持拖拽、滑动和长按，避开宿主手势区 |
 | **UI 规范** | 严禁业务弹窗（Popup）、Toast、二级面板；结算/重玩全部画布内联 | Feed 态精简钩子；详情页自由交互，切页通过独立 `gameState` 同步并**清空残留触点** |
 | **CLI 自检配置** | `actions.json` 顶层必须显式声明 `"feed_only": true` | 须跑通 Feed → Detail → 返回的 `round_trip` 校验 |
 
-- **首帧信号**：Feed 首帧绘制完毕并可响应点击后，**必须立即调用 `dy.deferFeedReady()`** 通知宿主撤掉加载骨架屏。
+- **首屏就绪**　同步初始化时获取 `const ready = dy.deferFeedReady()`。绑定输入、画好可玩首帧后调用一次 `ready()`。核对模拟器报告中每次启动的 `scene_7001_count` 是否为 1。
 - **横屏 Feed 特例**：若 Feed 为横屏，`customDetailEntryButton` 必须保持 `false`，严禁自绘入口按钮或调用 `dy.enterDetail()`（否则触发 `package.landscape-btn-visibility-forbidden`）。
 
 ---
 
-## 二、抖音 9:16 安全区避让图
+## 二、手机端安全区与触摸位置
 
-必须调用 `dy.watchSafeArea(cb)` 动态计算安全区边界，兜底按 `720 × 1560` 竖屏比例留边：
+先用 `dy.watchSafeArea(cb)` 获取当前场景的布局范围 `safeArea` 和需要额外避开的矩形 `avoidAreas`。切页或窗口尺寸变化时刷新快照，同时更新绘制位置和触摸命中区。检查顶栏、右侧互动按钮、底部文案与返回手势区。
 
-```text
-┌────────────────────────────────────┐
-│  [顶部避让区 ≥ 10%~12%]             │ ← 状态栏 / 灵动岛 / 抖音顶栏或详情关闭栏
-│  (左上方可放极简 01/24 进度与静音)  │
-├──────────────────────────────┬─────┤
-│                              │     │
-│                              │ 右  │
-│      核心交互安全区           │ 侧  │ ← 头像 / 点赞 / 评论 / 收藏 / 转发列
-│   • 解压主体占 50%~65% 面积   │ 避  │   (Feed 留 60~80px / 详情留 44pt)
-│   • 所有可点热区 ≥ 88×88px   │ 让  │   严禁放核心按钮、进度条或滑手起点！
-│   • 勿贴最左边缘(防侧滑返回)  │ 区  │
-│                              │     │
-├──────────────────────────────┴─────┤
-│  [底部避让区 ≥ 16%~18%]             │ ← 作者昵称 / 标题 / "内容由AI生成" /
-│  (高频按钮置中下部，避开最底栏)     │   抖音底部 Tab / Home Indicator
-└────────────────────────────────────┘
-```
+只有在竖屏预览或旧宿主缺少快照时，才参考下表给居中布局留边。横向按屏宽、纵向按屏高计算。这些值仅供兜底，使用时标记为待真机确认。
+
+| 场景 | 顶部 | 左右各 | 底部 |
+| --- | --- | --- | --- |
+| 推荐流 | 15% | 20% | 25% |
+| 详情页 | 15% | 12% | 10% |
+
+以 720 宽设计稿为例，点击热区至少 88×88。横屏按实际视口重新排布。
 
 ---
 
-## 三、容器阻断红线与 `check --json` 排错表
+## 三、容器兼容性与 CLI 排查
 
-提交前必须使用最新版 `douyin-interact-bridge-cli`（安装指引：`https://creator.douyin.com/doubridge/interact_bridge_cli/install.md`）跑通校验，将以下阻断项全部清零：
+提交前参考[官方安装指南](https://creator.douyin.com/doubridge/interact_bridge_cli/install.md)，运行相应校验。按实测报告区分阻断项、提醒和需要人工检查的体验问题。
 
-| 校验规则 / 风险点 | 触发原因 | 唯一正确解法 |
+| 校验规则或风险点 | 触发情况 | 建议处理方式 |
 | :--- | :--- | :--- |
-| **`h5.dom-content`** | 使用 `div`、`button` 等 HTML DOM 渲染游戏 UI/菜单/弹窗 | 100% 视觉、文字、按钮与结算卡统一在 `<canvas>` 内绘制 |
+| `h5.dom-content` | CLI 提醒，画布外的业务元素可能无法显示或点击 | 把按钮、文字和结算界面移到 Canvas，逐个测试触摸响应 |
 | **`h5.canvas-context-conflict`** | Three.js / WebGL 项目又对主画布调用 `getContext('2d')` | 主画布只持有一个上下文；3D 项目的 HUD 用精灵/纹理实现 |
 | **`canvas2d.unsupported-advanced-blend-mode`** | 使用 15 种禁用高级混合模式（`overlay`、`color-dodge`、`color-burn`、`hard-light`、`soft-light` 等） | 改用基础模式（`source-over`、`lighter`）或离线烘焙透明 PNG 精灵表 + `drawImage` |
 | **`container.offscreen-canvas-sustained-allocation`** | 连续 30 帧每帧 `new OffscreenCanvas()` 或 `createElement('canvas')` | 离屏缓存仅在初始化建一次并复用；单边尺寸**推荐 ≤ 2048px**（硬红线 ≤ 4096px） |
-| **`common.runtime-audio`** | 运行时调用 Web Audio API `OscillatorNode` 动态合成音频，或包含 `.ogg` | 构建期离线生成或剪辑为静态 **44.1kHz `.mp3`** 打包进本地；禁 `.ogg`；禁在 `canplay` 前改 `currentTime` |
-| **`common.zip-size`** | 单个 ZIP 超过 50 MiB（或解压 > 256 MiB / 文件数 > 10,000 / 单脚本 > 16 MiB） | 压缩图音、代码绘制优先；目标控制在 **3–15 MB**；重素材通过 `openplay.json` 的 `detailEntry` 拆到详情分包（Feed 主包建议 < 2 MB） |
+| `common.runtime-audio` | 源码阶段提醒，产物中仍有运行时合成等调用时阻断 | 在构建期生成音效，替换并复查实际产物 |
+| `common.ogg-audio` | 包含 OGG 文件时有兼容性提醒 | 转为本地 44.1 kHz MP3，更新引用 |
+| `common.zip-size` | 手机端最终 ZIP 须小于 50 MiB | 按包体占用压缩素材，重资源按官方分包规则处理 |
 | **字体 / 引擎黑屏** | 使用 `.woff2` 字体；Three.js 调用 `compileAsync()` 或不兼容 MSAA RenderTarget；引入 `WebGPU` / `Socket` / `document.write` / 外部 CDN | 本地打包裁剪后的 **`.ttf` 子集字体**（通过 `FontFace` / `dy.loadFont()` 加载）；Three.js 改同步编译并关闭不兼容 MSAA；核心资源 100% 离线打包 |
 
 ---
 
-## 四、多端适配与 CLI v1.3.0 发布清单
+## 四、校验与投稿准备
 
-### 1. 手机端 / PC 端双端规范
-- CLI v1.3.0+ 支持在门户（`https://creator.douyin.com/doubridge`）选择「仅手机端 / 仅电脑端 / 电脑端 + 手机端」并**分开上传手机端 ZIP 与 PC 端 ZIP**。
-- 若启用 PC 端包：必须适配宽屏居中视口、鼠标点击/拖拽及键盘快捷键，对震动/陀螺仪等移动端专属 API 做安全降级。
-- 务必先运行 `douyin-interact-bridge-cli upgrade` 升级至最新版（已修复旧版画面偏左、本地音频误判与 Android 字号异常等 Bug）。
+需要本地 CLI 时，先运行 `douyin-interact-bridge-cli auth status --require-access --json`。记录工具版本与资格结果。若未授权或不具备资格，说明受影响的步骤。仅讨论选题时无需登录。
+
+### 1. 按端分别验收
+
+- **手机 H5**　依次使用 `check --json` 和 `pack --json`。按实际交互编写 `actions.json`，对最终 ZIP 执行以下命令。把示例文件名换成自己的产物和用例路径。
+
+```bash
+douyin-interact-bridge-cli preview candidate.zip --json --no-open --port 0 \
+  --selftest-browser auto --scene feed --actions actions.json \
+  --dpr both --evidence evidence/feed
+```
+
+纯 Feed 的用例顶层写 `"feed_only": true`，只放 Feed 操作。确认真实触摸和操作通过，往返项显示 `not_covered` 属正常情况。双场景用例应点击实际入口、操作并返回，再单独检查详情冷启动。
+
+```bash
+douyin-interact-bridge-cli preview candidate.zip --json --no-open --port 0 \
+  --selftest-browser auto --scene detail --evidence evidence/detail
+```
+
+- **电脑端**　使用 `pack-pc` 校验打包，用 `preview-pc` 预览，检查宽屏布局和鼠标操作。按 1.3.1 手册，PC 最终 ZIP 上限为 200 MiB，超过 4 MiB 时须在根 `game.json` 声明平台分包。
+- **双端**　分别保留手机和电脑 ZIP、对应封面和测试结果。报告区分通过、失败与未覆盖。
 
 ### 2. 内容安全与审核红线
-- **受众画像校准**：抖音小站与短视频共池且享有独立 Boost 队列，**真实受众偏泛化、偏低龄（大量儿童使用家长设备）**。拔毛/修马蹄/刮鱼鳞/切肥皂等题材务必做**干净、Q 弹、明快治愈的风格化处理**，严禁血腥、恶心、密恐不适、恐怖惊悚、低俗擦边与高频强频闪。
+- **内容风格**　面向广泛年龄段的玩家，清洁、切割等题材可用明快的风格化画面。避开血腥、惊悚、低俗和高频闪烁等不适内容。
 - **反诱导红线**：**严禁任何粗暴诱导点赞、关注、转发的设计**（如“点赞解锁下一关”会直接触发平台治理）；严禁站外导流、微信号、外链、虚假现金符号、违规广告与无授权 IP/明星素材（参加官方 IP 活动素材需做合规二创包边）。
 - **交互完整性**：所有可见按钮 100% 真实有效，严禁死按钮与按钮层叠误触。
 
 ### 3. 上线交付物料与真机实测注意事项
-- **发布必填物料**：
-  1. **9:16 高转化封面图**（直接取游戏最治愈/最具视觉冲击的高潮帧）；
+- **投稿前核对**
+  1. **封面**　手机端准备 9:16 竖图，PC 端准备横图，选能看清玩法的一帧。
   2. **作品标题**：清晰直白，严格 **≤ 30 字**（准备 3 组候选）；
-  3. **话题标签**：必带 `#抖音小站`，总数 **≤ 5 个**；
-  4. **自主声明**：务必勾选 **「内容由 AI 生成」**。
+  3. **话题标签**按当期活动说明和投稿页面填写。
+  4. **内容声明**按实际创作方式和平台要求填写。
 - **真机预览与审核提醒**：
-  - 本地扫码预览前**必须关闭 VPN**（VPN 会导致预览白屏或加载失败）；
-  - 手机端需 **抖音 App 41.6.0 及以上版本** 才能正常体验完整互动内容；
-  - 提交后审核时长通常为 **10 分钟 ~ 3 小时**（高峰期可能排队），可在抖音创作者中心「内容管理」查看进度，切忌焦虑重复提交。
+  - 预览异常时检查网络、宿主环境和错误提示，按实际原因排查。
+  - 客户端最低版本请查看当期官方说明，并记录实际测试的版本。
+  - 审核进度以投稿后台显示为准，CLI 校验通过和平台审核通过分别记录。
