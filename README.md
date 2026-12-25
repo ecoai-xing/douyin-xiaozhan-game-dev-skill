@@ -1,42 +1,81 @@
-# 抖音小站 · 爆款解压小游戏开发 Skill
+# Douyin Xiaozhan Viral Game Skill
 
-面向 **抖音小站（DouBridge / OpenPlay）** 的爆款解压小游戏全流程 AI 开发 Skill（`v2.0 创作手册适配版`）。
+> **把 AI 从“能写个网页玩具的码农”，变成“懂《上瘾》机制、通平台红线、能直出商业级成品的抖音小站爆款制作人”。**
 
-融合爆款解压游戏玩法心理学、ASMR 视听触手感打磨与《抖音小站创作手册》/ CLI v1.3.0 官方技术及审核规范，适用于 **Codex、Claude Code、Antigravity、TRAE、豆包工作** 等 AI 编程 Agent，端到端产出可直接通过小站校验、打包上线的高传播竖屏（及可选 PC 端）互动小游戏。
+[![Platform](https://img.shields.io/badge/Platform-抖音小站_DouBridge-111111?style=flat-square)](#)
+[![CLI](https://img.shields.io/badge/CLI-v1.3.0+-FE2C55?style=flat-square)](#)
+[![Framework](https://img.shields.io/badge/Design-Hooked_上瘾模型-25F4EE?style=flat-square)](#)
+[![Architecture](https://img.shields.io/badge/Spec-Progressive_Disclosure-6366F1?style=flat-square)](#)
 
-## 仓库结构
+---
 
-- [`SKILL.md`](./SKILL.md)：完整的 `00 → 12` 阶段可执行 Skill 规范（含 YAML Frontmatter，可直接作为 Agent Skill 加载或提示词使用）
+## 1. 这个 Skill 的作用是什么？
 
-## 核心亮点
+在抖音小站里，普通 AI 写出的 H5 小游戏通常死于两道关：
 
-1. **前置平台铁律（Step 00）**：
-   - 自动判定「纯 Feed 模式（`feed_only: true`，仅独立单击）」与「Feed 钩子页 + 详情页物理拆包（`dy.enterDetail()` + 详情页放开全手势）」，彻底规避与抖音上下滑切视频、双击点赞的手势冲突。
-   - 内置 `dy.deferFeedReady()`、`dy.watchSafeArea()` 四边原生控件避让、全 Canvas 渲染（`h5.dom-content`）、禁用 15 种高级混合模式、禁每帧新建离屏 Canvas、本地 `.ttf` 子集字体、单包 `< 50MB` 与 `detailEntry` 分包规范。
-2. **爆款解压玩法与手感打磨（Step 01–09）**：
-   - 五大爆款解压母题矩阵（秩序重建 / 物理剥离 / 软体脆皮破坏 / 情绪宣泄 / 盲盒揭晓）。
-   - 解压专属灰盒防劝退规则（满 95% 残余自动吸附清屏）、`01/24` 图鉴与工具养成留存钩子、L1–L7 七级 ASMR 视听触反馈矩阵、局末画布内联战绩卡。
-   - **合规 ASMR 音频方案**：规避 `common.runtime-audio` 阻断与 `.ogg` 兼容问题，改为构建期离线生成/制作静态 44.1kHz `.mp3` 多变体音效池 + 节流短震动。
-3. **工业化质检与 CLI 发布闭环（Step 10–12）**：
-   - 保留 10 倍性能排查（4 倍 CPU 降速量化实测）与无上下文子代理挑剔评审 + 四问法则。
-   - 接入 `douyin-interact-bridge-cli`（v1.3.0+）`check --json` 清零阻断项、手机端/PC 端分开打 ZIP、关闭 VPN 真机扫码预览（抖音 ≥ 41.6.0）以及 9:16 封面/标题/话题/AI 声明交付清单。
+1. **留不住人**：缺乏行为钩子与物理手感，玩家刷到 3 秒直接划走，玩完 10 秒就腻。
+2. **过不了审 / 真机黑屏**：用 HTML DOM 拼界面、用 Web Audio API 实时发声、在 Feed 态强行做拖拽和切视频打架、把核心按钮藏在抖音右侧点赞栏下面——直接被小站 CLI `check` 拦死。
 
-## 使用方式
+**本 Skill 是一套面向 AI 编程 Agent 的工程化游戏制作协议。** 它把**爆款解压/魔性玩法设计**、尼尔·埃亚尔**《上瘾》（Hooked）行为闭环**与**《抖音小站创作手册》/ CLI v1.3.0 平台规范**整合为一条零冗余、可自动验收的 6 阶段流水线，让 AI 从创意发散到打包过审一次性交付完整成品。
 
-### 方式一：在 AI 编程 Agent 中直接引用
+---
 
-在 **Antigravity / Claude Code / Codex / TRAE / 豆包工作** 中安装或直接引用本仓库的 [`SKILL.md`](./SKILL.md)，并指定主题，例如：
+## 2. 它能帮助你什么？
+
+| 维度 | 你过去遇到的痛点 | 这个 Skill 如何解决 |
+| :--- | :--- | :--- |
+| **爆款创意** | 只会翻拍洗地毯、刮鱼鳞，同质化严重 | 内置 **12 个高传播原创/进化型创意蓝图**（如翡翠开窗博弈、流心盲盒、万物脆脆壳、职场 30 秒掀桌），并支持按《上瘾》模型自动发散新玩法 |
+| **上瘾留存** | 玩一局就走，没有复玩与分享欲 | 把 **触发 → 行动 → 多变酬赏（猎物/自我/社交）→ 投入** 直接写进游戏循环：3 秒视觉痒点、95% 残余自洁防劝退、随机稀有反转、`01/24` 图鉴进度与原生评论区晒图卡 |
+| **商业级手感** | 动画像 PPT、音效刺耳像蜂鸣器 | 规定灰盒先行、迪士尼十二原则弹性物理、七级 ASMR 视听触反馈，并用**构建期离线合成 44.1kHz MP3 音效池**替代违规的运行时振荡器 |
+| **平台零踩坑** | 反复被小站 CLI 报错、真机黑屏或误触划走 | 自动路由「纯 Feed 单击模式」与「Feed 钩子 + 详情页双场景」，内建 `dy.watchSafeArea()` 避让图、全 Canvas 渲染与 7 项阻断规则清零清单 |
+| **自检与提速** | AI 交初稿就停，低端机卡成幻灯片 | 强制执行 **4 倍 CPU 降速实测优化**（必须出前后数据），并触发**无上下文子代理独立挑刺**与专家四问再迭代一轮，最后附带封面/标题/话题物料交付 |
+
+---
+
+## 3. 怎么使用？
+
+### 仓库结构（渐进式上下文架构）
+
+本仓库采用顶级 GitHub Agent Skill 通用的**单一事实源（Single Source of Truth）+ 按需加载**结构，避免大段重复提示词消耗上下文：
 
 ```text
-请严格按照 SKILL.md 开发一款抖音小站爆款解压小游戏：
-- 游戏主题：流心咸鸭蛋挤蛋黄（或留空让 AI 自选）
-- 发布形态：手机端竖屏 9:16
-- 运行模式：自动判定
+douyin-xiaozhan-game-dev-skill/
+├── README.md                              # 本说明文档（作用 / 价值 / 使用方式）
+├── SKILL.md                               # 核心执行中枢（路由决策 + 6 阶段流水线 + 验收门禁）
+└── references/                            # 按阶段按需加载的专题手册（零重复）
+    ├── hooked-viral-engine.md             # 《上瘾》Hook 模型工程化 + 12 个爆款创意蓝图库
+    ├── douyin-xiaozhan-spec.md            # 抖音小站硬规范（双模式、安全区图、CLI 阻断表、发布清单）
+    └── feel-and-qa-playbook.md            # ASMR 物理手感、离线音效配方、10x 压测与独立评审协议
 ```
 
-### 方式二：安装到本地 Skills 目录
+### 快速上手（任选其一）
+
+#### 方式一：安装到本地 Agent Skills 目录（推荐）
+
+适用于 **Claude Code、Codex、Antigravity、TRAE、豆包工作** 等支持 Agent Skills 的工具：
 
 ```bash
-# 私有仓库需先配置好 GitHub SSH 或 gh 认证
-git clone https://github.com/ecoai-xing/douyin-xiaozhan-game-dev-skill.git ~/.agents/skills/douyin-xiaozhan-stress-relief-game-dev
+git clone https://github.com/ecoai-xing/douyin-xiaozhan-game-dev-skill.git \
+  ~/.agents/skills/douyin-xiaozhan-viral-game
 ```
+
+安装完成后，直接向你的 AI 助手发指令即可自动激活：
+
+```text
+用 douyin-xiaozhan-viral-game 这个 skill 帮我做一款抖音小站爆款小游戏。
+主题：翡翠原石开窗（或留空，让你从爆款库里自选一个最有潜力的）
+投放端：手机端竖屏 9:16
+```
+
+#### 方式二：项目内直接引用 `SKILL.md`
+
+将本仓库克隆到工作区，直接 `@SKILL.md` 并给出你的指令：
+
+- **自己定主题**：`按 @SKILL.md 开发《万物脆脆壳》，主打敲碎焦糖布丁与薄冰的 ASMR 爽感，直接做到可打包状态。`
+- **让 AI 自选题**：`按 @SKILL.md，结合《上瘾》模型帮我构思并选出 1 个最适合抖音小站传播的原创解压小游戏，直接开发完并自检。`
+- **改造已有 H5**：`按 @SKILL.md 和 references/douyin-xiaozhan-spec.md，把当前目录的网页小游戏改造成符合抖音小站 CLI 校验规范的双场景竖屏版本。`
+
+### 交付前记得做两件小事
+
+1. 本地扫码真机预览前**先关闭 VPN**（VPN 会导致小站预览加载异常）。
+2. 使用 **抖音 App 41.6.0 及以上版本** 实测单手手感、右侧点赞列避让与音效表现，投稿时勾选「内容由 AI 生成」并带上 `#抖音小站`。
